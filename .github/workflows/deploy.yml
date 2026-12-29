@@ -22,14 +22,16 @@ jobs:
 
       - name: Unpack source archive on first run
         run: |
-          if [ -f game.tar.gz ]; then
-            tar xzf game.tar.gz -C .
-            rm -f game.tar.gz
+          shopt -s nullglob
+          archives=( *.tar.gz )
+          if [ ${#archives[@]} -gt 0 ]; then
+            tar xzf "${archives[0]}" -C .
+            rm -f "${archives[@]}"
             git config user.email "actions@github.com"
             git config user.name "github-actions"
             git add -A
-            git commit -m "unpack game source"
-            git push
+            git commit -m "unpack game source" || true
+            git push || true
           fi
 
       - name: Install Godot and export templates
