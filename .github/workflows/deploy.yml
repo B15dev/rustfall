@@ -20,19 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unpack source archive on first run
+      - name: Materialise project source
         run: |
-          shopt -s nullglob
-          archives=( *.tar.gz )
-          if [ ${#archives[@]} -gt 0 ]; then
-            tar xzf "${archives[0]}" -C .
-            rm -f "${archives[@]}"
-            git config user.email "actions@github.com"
-            git config user.name "github-actions"
-            git add -A
-            git commit -m "unpack game source" || true
-            git push || true
-          fi
+          if [ ! -f project.godot ]; then bash setup.sh; fi
+          ls -la
 
       - name: Install Godot and export templates
         run: |
