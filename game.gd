@@ -16,6 +16,7 @@ var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
 var _hitstop_on := false
+var diag := false
 var _frames := 0
 const DAY_LENGTH := 105.0
 const NIGHT_LENGTH := 78.0
@@ -53,6 +54,11 @@ func _ready() -> void:
 	add_child(hud)
 	player.toast.connect(hud.say)
 	print("TERRAIN CHILD AABB ", terrain.get_child(0).get_aabb() if terrain.get_child_count() > 0 else "none")
+	if OS.has_feature("web"):
+		var q := str(JavaScriptBridge.eval("window.location.search", true))
+		diag = q.contains("diag=1")
+		if diag and q.contains("fxtest=1"):
+			_self_test_fx()
 	if "--shots" in OS.get_cmdline_user_args():
 		var d = load("res://devshots.gd").new()
 		add_child(d)
@@ -230,9 +236,17 @@ func hitstop(dur: float) -> void:
 		return
 	_hitstop_on = true
 	Engine.time_scale = 0.05
+	if diag:
+		print("FX-DIAG hitstop begin %.3f scale=%.2f" % [dur, Engine.time_scale])
 	await get_tree().create_timer(dur, true, false, true).timeout
 	Engine.time_scale = 1.0
 	_hitstop_on = false
+	if diag:
+		print("FX-DIAG hitstop end scale=%.2f" % Engine.time_scale)
+
+func _self_test_fx() -> void:
+	await get_tree().create_timer(2.5, true, false, true).timeout
+	hitstop(0.06)
 
 func _on_enemy_died(e) -> void:
 	player.add_trauma(0.5)

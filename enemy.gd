@@ -18,6 +18,11 @@ var wander_target := Vector3.ZERO
 var wander_t := 0.0
 var hp_fill: MeshInstance3D
 var hp_w := 1.0
+var ring: MeshInstance3D = null
+var windup_on := false
+var windup_t := 0.0
+const WINDUP := 0.5
+const REACH := 2.8
 
 func _ready() -> void:
 	collision_layer = 8
@@ -39,6 +44,7 @@ func _ready() -> void:
 	home = global_position
 	wander_target = home
 	_make_health_bar()
+	_make_ring()
 
 func _make_health_bar() -> void:
 	var back := MeshInstance3D.new()
@@ -66,12 +72,38 @@ func _make_health_bar() -> void:
 	hp_fill.position.z = 0.01
 	add_child(hp_fill)
 
+func _make_ring() -> void:
+	ring = MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.84
+	t.outer_radius = 1.0
+	t.rings = 6
+	t.ring_segments = 28
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.0, 0.28, 0.16, 0.75)
+	t.material = m
+	ring.mesh = t
+	ring.position.y = 0.07
+	ring.visible = false
+	add_child(ring)
+
 func _physics_process(delta: float) -> void:
 	if dead:
 		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	attack_cd = maxf(0.0, attack_cd - delta)
+	if windup_on:
+		windup_t -= delta
+		var k := clampf(1.0 - windup_t / WINDUP, 0.0, 1.0)
+		ring.scale = Vector3.ONE * (0.6 + 2.2 * k)
+		if windup_t <= 0.0:
+			windup_on = false
+			ring.visible = false
+			if player != null and player.alive and global_position.distance_to(player.global_position) < REACH:
+				struck.emit(9.0)
 	var to_player := Vector3.ZERO
 	var dist := 999.0
 	if player and player.alive:
@@ -96,6 +128,8 @@ func _physics_process(delta: float) -> void:
 		d.y = 0.0
 		if d.length() > 1.0:
 			move = d.normalized()
+	if windup_on:
+		move = Vector3.ZERO
 	var speed := 4.6 if state == "chase" else 1.7
 	velocity.x = move.x * speed
 	velocity.z = move.z * speed
@@ -120,17 +154,10 @@ func _attack() -> void:
 	attack_cd = 1.6
 	if anim:
 		anim.play("1H_Melee_Attack_Slice_Diagonal", 0.08)
-	var t := Timer.new()
-	t.one_shot = true
-	t.wait_time = 0.35
-	t.timeout.connect(func():
-		if dead or player == null or not player.alive:
-			return
-		if global_position.distance_to(player.global_position) < 2.8:
-			struck.emit(9.0)
-		t.queue_free())
-	add_child(t)
-	t.start()
+	windup_on = true
+	windup_t = WINDUP
+	ring.visible = true
+	ring.scale = Vector3.ONE * 0.6
 
 func take_damage(dmg: float, from_pos: Vector3) -> void:
 	if dead:
@@ -150,6 +177,9 @@ func take_damage(dmg: float, from_pos: Vector3) -> void:
 
 func _die() -> void:
 	dead = true
+	windup_on = false
+	if ring != null:
+		ring.visible = false
 	state = "dead"
 	velocity = Vector3.ZERO
 	set_deferred("collision_layer", 0)
