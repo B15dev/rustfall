@@ -101,7 +101,7 @@ func _setup_env() -> void:
 	moon.shadow_enabled = false
 	moon.light_color = Color(0.55, 0.68, 0.95)
 	moon.light_energy = 0.0
-	moon.rotation_degrees = Vector3(-38.0, -140.0, 0.0)
+	moon.rotation_degrees = Vector3(-52.0, -140.0, 0.0)
 	add_child(moon)
 	add_child(sun)
 
@@ -411,11 +411,10 @@ func _apply_sky() -> void:
 	sun.rotation_degrees = Vector3(-elev * 78.0 - 8.0, 42.0, 0.0)
 	sun.light_energy = maxf(0.0, elev) * 1.5
 	sun.light_color = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.62, 0.35), clampf(1.0 - elev * 2.5, 0.0, 1.0))
-	world_env.environment.ambient_light_energy = lerpf(0.30, 0.95, dayf)
-	moon.light_energy = maxf(0.0, -elev) * 0.55
-	moon.rotation_degrees = Vector3(-elev * 78.0 + 8.0, -140.0, 0.0)
-	sky_mat.sky_top_color = Color(0.07, 0.09, 0.16).lerp(Color(0.30, 0.47, 0.72), dayf)
-	sky_mat.sky_horizon_color = Color(0.11, 0.13, 0.20).lerp(Color(0.72, 0.76, 0.78), dayf)
+	world_env.environment.ambient_light_energy = lerpf(0.42, 0.95, dayf)
+	moon.light_energy = maxf(0.0, -elev) * 0.95
+	sky_mat.sky_top_color = Color(0.10, 0.13, 0.22).lerp(Color(0.30, 0.47, 0.72), dayf)
+	sky_mat.sky_horizon_color = Color(0.15, 0.18, 0.27).lerp(Color(0.72, 0.76, 0.78), dayf)
 	sky_mat.ground_bottom_color = Color(0.02, 0.02, 0.03).lerp(Color(0.18, 0.20, 0.20), dayf)
 	sky_mat.ground_horizon_color = Color(0.05, 0.06, 0.08).lerp(Color(0.62, 0.66, 0.66), dayf)
 	world_env.environment.fog_light_color = Color(0.04, 0.05, 0.08).lerp(Color(0.62, 0.68, 0.72), dayf)
