@@ -18,8 +18,8 @@ var run_over := false
 var _debug_checked := false
 var _marker := false
 var _frames := 0
-const DAY_LENGTH := 4.0
-const NIGHT_LENGTH := 3.0
+const DAY_LENGTH := 3.0
+const NIGHT_LENGTH := 8.0
 const NIGHTS := 3
 const WAVES := [{"count": 3, "gap": 3.2, "hp": 1.0}, {"count": 5, "gap": 2.6, "hp": 1.25}, {"count": 8, "gap": 2.0, "hp": 1.6}]
 
@@ -354,6 +354,7 @@ func _spawn_raider(hp_mul: float) -> void:
 	e.player = player
 	add_child(e)
 	e.global_position = p + Vector3(0, 0.4, 0)
+	print("RUSTFALL-WAVE-V2 spawn at ", e.global_position)
 	e.max_hp = e.max_hp * hp_mul
 	e.hp = e.max_hp
 	e.struck.connect(func(dmg): player.hurt(dmg))
@@ -384,6 +385,7 @@ func _spawn_beacon() -> void:
 	var gy := terrain.height_at(0.0, 0.0)
 	beacon.global_position = Vector3(0.0, gy, 0.0)
 	add_child(beacon)
+	print("RUSTFALL-BEACON-V2 spawned at ", beacon.global_position)
 
 func _end_run(won: bool) -> void:
 	run_over = true
