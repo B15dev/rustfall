@@ -358,7 +358,7 @@ var _dc_frames := 0
 
 func _process(delta: float) -> void:
 	_dc_frames += 1
-	if diag and _dc_frames % 90 == 0:
+	if diag and _dc_frames % 20 == 0:
 		print("PERF-DIAG draws=%d objs=%d prims=%d" % [
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
