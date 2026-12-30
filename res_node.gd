@@ -13,6 +13,9 @@ var model: Node3D
 var chips: CPUParticles3D
 var chip_color := Color(0.6, 0.45, 0.25)
 var _respawn_timer: Timer
+var mm: MultiMeshInstance3D = null
+var mm_index := -1
+var mm_xform := Transform3D()
 
 func configure(cfg: Dictionary) -> void:
 	kind = cfg.kind
@@ -21,11 +24,12 @@ func configure(cfg: Dictionary) -> void:
 	hp = max_hp
 	respawn_time = cfg.get("respawn", 80.0)
 	chip_color = cfg.get("color", Color(0.6, 0.45, 0.25))
-	var scene: PackedScene = load(cfg.model)
-	model = scene.instantiate()
 	var s: float = cfg.get("scale", 1.0)
-	model.scale = Vector3.ONE * s
-	add_child(model)
+	if cfg.get("visual", true):
+		var scene: PackedScene = load(cfg.model)
+		model = scene.instantiate()
+		model.scale = Vector3.ONE * s
+		add_child(model)
 	var h: float = cfg.get("height", 2.0)
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
@@ -86,9 +90,28 @@ func hit(dmg: float, tool: String) -> bool:
 		return true
 	return false
 
+func set_foliage(m: MultiMeshInstance3D, idx: int, x: Transform3D) -> void:
+	mm = m
+	mm_index = idx
+	mm_xform = x
+
+func _show_visual() -> void:
+	if model != null:
+		model.visible = true
+	if mm != null:
+		mm.multimesh.set_instance_transform(mm_index, mm_xform)
+
+func _hide_visual() -> void:
+	if model != null:
+		model.visible = false
+	if mm != null:
+		mm.multimesh.set_instance_transform(mm_index, Transform3D(Basis().scaled(Vector3(0.001, 0.001, 0.001)), mm_xform.origin))
+
 func _feedback() -> void:
 	chips.restart()
 	chips.emitting = true
+	if model == null:
+		return
 	var tw := create_tween()
 	var base := model.position
 	tw.tween_property(model, "position", base + Vector3(randf_range(-0.06, 0.06), 0.04, randf_range(-0.06, 0.06)), 0.05)
@@ -96,7 +119,7 @@ func _feedback() -> void:
 
 func _deplete() -> void:
 	alive = false
-	model.visible = false
+	_hide_visual()
 	set_deferred("collision_layer", 0)
 	gathered.emit(self, item, 3)
 	_respawn_timer.start(respawn_time)
@@ -104,5 +127,5 @@ func _deplete() -> void:
 func _respawn() -> void:
 	hp = max_hp
 	alive = true
-	model.visible = true
+	_show_visual()
 	set_deferred("collision_layer", 4)
