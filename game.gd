@@ -16,6 +16,8 @@ var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
 var _debug_checked := false
+var _marker := false
+var _frames := 0
 const DAY_LENGTH := 105.0
 const NIGHT_LENGTH := 78.0
 const NIGHTS := 3
@@ -275,6 +277,12 @@ func craft(id: String) -> void:
 		return
 
 func _process(delta: float) -> void:
+	if not _marker:
+		_marker = true
+		print("RUSTFALL-MARKER-V2 frames=", Engine.get_frames_drawn())
+	_frames += 1
+	if _frames % 120 == 0:
+		print("RUSTFALL-SKY-V2 t=", time_of_day, " phase=", phase, " phase_t=", phase_t, " frames=", Engine.get_frames_drawn())
 	if not _debug_checked:
 		_debug_checked = true
 		if OS.has_feature("web"):
