@@ -360,7 +360,7 @@ func _tick_waves(delta: float) -> void:
 			wave_queue.remove_at(i)
 
 func _spawn_raider(hp_mul: float) -> void:
-	var p := _rand_point(17.0, 26.0, 1.2)
+	var p := _rand_point(10.0, 15.5, 1.2)
 	if p == Vector3.INF:
 		return
 	var e := Enemy.new()
