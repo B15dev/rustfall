@@ -14,6 +14,9 @@ const ATK_WINDUP := 0.11
 const ATK_ACTIVE := 0.10
 const ATK_RECOVERY := 0.20
 const ATK_BUFFER := 0.16
+const STA_COST := 18.0
+const STA_REGEN := 22.0
+const STA_DELAY := 0.6
 const TRAUMA_DECAY := 1.7
 const SHAKE_MAX := 0.35
 
@@ -47,6 +50,8 @@ var atk_t := 0.0
 var buffered := 0.0
 var diag := false
 var trauma := 0.0
+var stamina := 100.0
+var sta_hold := 0.0
 var busy := 0.0
 var hurt_flash := 0.0
 var target_node: Node = null
@@ -118,8 +123,8 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var speed := SPEED_RUN if move_input.length() > 0.86 else SPEED_WALK
-	if hunger <= 0.0 or thirst <= 0.0:
-		speed *= 0.72
+	if stamina <= 0.5:
+		speed *= 0.86
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 	if jump_requested and is_on_floor():
@@ -135,12 +140,9 @@ func _physics_process(delta: float) -> void:
 		if busy <= 0.0:
 			_play("Idle")
 	# survival stats
-	hunger = maxf(0.0, hunger - 0.22 * delta)
-	thirst = maxf(0.0, thirst - 0.30 * delta)
-	if hunger <= 0.0:
-		_damage(1.1 * delta, false)
-	if thirst <= 0.0:
-		_damage(1.8 * delta, false)
+	sta_hold = maxf(0.0, sta_hold - delta)
+	if sta_hold <= 0.0:
+		stamina = minf(100.0, stamina + STA_REGEN * delta)
 	if health < 100.0 and hunger > 60.0 and thirst > 60.0:
 		health = minf(100.0, health + 0.55 * delta)
 	stats_changed.emit()
@@ -180,6 +182,15 @@ func _tick_attack(delta: float) -> void:
 		buffered = ATK_BUFFER
 
 func _start_attack() -> void:
+	if stamina < STA_COST:
+		if diag:
+			print("FX-DIAG stamina refused %.0f" % stamina)
+		toast.emit("Too tired  -  let it come back")
+		atk_phase = "recovery"
+		atk_t = 0.25
+		return
+	stamina -= STA_COST
+	sta_hold = STA_DELAY
 	atk_phase = "windup"
 	atk_t = ATK_WINDUP
 	buffered = 0.0
@@ -320,6 +331,8 @@ func _die() -> void:
 
 func respawn(pos: Vector3) -> void:
 	alive = true
+	stamina = 100.0
+	sta_hold = 0.0
 	health = 100.0
 	hunger = 100.0
 	thirst = 100.0

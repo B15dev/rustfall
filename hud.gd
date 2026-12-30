@@ -112,7 +112,7 @@ func _build() -> void:
 	hunger_bg.name = "HungerBg"
 	stats.add_child(hunger_bg)
 	hunger_fill = ColorRect.new()
-	hunger_fill.color = Color(0.83, 0.55, 0.16)
+	hunger_fill.color = Color(0.78, 0.72, 0.24)
 	hunger_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hunger_fill.name = "HungerFill"
 	stats.add_child(hunger_fill)
@@ -341,8 +341,8 @@ func _process(delta: float) -> void:
 		return
 	var vs := get_viewport().get_visible_rect().size
 	hp_fill.size.x = bar_w * clampf(player.health / 100.0, 0, 1)
-	hunger_fill.size.x = bar_w * clampf(player.hunger / 100.0, 0, 1)
-	thirst_fill.size.x = bar_w * clampf(player.thirst / 100.0, 0, 1)
+	hunger_fill.size.x = bar_w * clampf(player.stamina / 100.0, 0, 1)
+	thirst_fill.visible = false
 	var keys := ["wood", "stone", "fiber", "berries", "scrap", "cloth"]
 	for i in range(6):
 		res_labels[i].text = "%-8s %d" % [keys[i].to_upper(), int(player.inventory.get(keys[i], 0))]
