@@ -216,6 +216,7 @@ func _spawn_enemies() -> void:
 		e.global_position = p + Vector3(0, 0.4, 0)
 		e.struck.connect(func(dmg): player.hurt(dmg))
 		e.died.connect(_on_enemy_died)
+	e.diag = diag
 
 func _spawn_props() -> void:
 	for i in range(7):
@@ -371,6 +372,7 @@ func _spawn_raider(hp_mul: float) -> void:
 	e.hp = e.max_hp
 	e.struck.connect(func(dmg): player.hurt(dmg))
 	e.died.connect(_on_enemy_died)
+	e.diag = diag
 
 func _spawn_beacon() -> void:
 	beacon = Node3D.new()

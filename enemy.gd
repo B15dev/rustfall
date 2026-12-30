@@ -21,6 +21,7 @@ var hp_w := 1.0
 var ring: MeshInstance3D = null
 var windup_on := false
 var windup_t := 0.0
+var diag := false
 const WINDUP := 0.5
 const REACH := 2.8
 
@@ -104,6 +105,8 @@ func _physics_process(delta: float) -> void:
 			ring.visible = false
 			if player != null and player.alive and global_position.distance_to(player.global_position) < REACH:
 				struck.emit(9.0)
+				if diag:
+					print("FX-DIAG telegraph strike landed")
 	var to_player := Vector3.ZERO
 	var dist := 999.0
 	if player and player.alive:
@@ -158,6 +161,8 @@ func _attack() -> void:
 	windup_t = WINDUP
 	ring.visible = true
 	ring.scale = Vector3.ONE * 0.6
+	if diag:
+		print("FX-DIAG telegraph start d=%.1f" % (global_position.distance_to(player.global_position) if player else -1.0))
 
 func take_damage(dmg: float, from_pos: Vector3) -> void:
 	if dead:
