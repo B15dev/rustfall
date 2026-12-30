@@ -15,6 +15,7 @@ var night_index := 0
 var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
+var _hitstop_on := false
 var _frames := 0
 const DAY_LENGTH := 105.0
 const NIGHT_LENGTH := 78.0
@@ -224,7 +225,17 @@ func _spawn_props() -> void:
 func _on_gathered(node, item: String, amount: int) -> void:
 	player.give(item, amount)
 
+func hitstop(dur: float) -> void:
+	if _hitstop_on:
+		return
+	_hitstop_on = true
+	Engine.time_scale = 0.05
+	await get_tree().create_timer(dur, true, false, true).timeout
+	Engine.time_scale = 1.0
+	_hitstop_on = false
+
 func _on_enemy_died(e) -> void:
+	player.add_trauma(0.5)
 	player.give("scrap", rng.randi_range(2, 5))
 	player.give("cloth", rng.randi_range(1, 3))
 

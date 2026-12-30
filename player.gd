@@ -14,6 +14,8 @@ const ATK_WINDUP := 0.11
 const ATK_ACTIVE := 0.10
 const ATK_RECOVERY := 0.20
 const ATK_BUFFER := 0.16
+const TRAUMA_DECAY := 1.7
+const SHAKE_MAX := 0.35
 
 var terrain: Terrain
 var hud: Node
@@ -44,6 +46,7 @@ var atk_phase := "none"
 var atk_t := 0.0
 var buffered := 0.0
 var diag := false
+var trauma := 0.0
 var busy := 0.0
 var hurt_flash := 0.0
 var target_node: Node = null
@@ -96,6 +99,17 @@ func _physics_process(delta: float) -> void:
 	swing_cd = maxf(0.0, swing_cd - delta)
 	busy = maxf(0.0, busy - delta)
 	pivot.rotation = Vector3(pitch, yaw, 0)
+	trauma = maxf(0.0, trauma - TRAUMA_DECAY * delta)
+	var sh := trauma * trauma
+	if sh > 0.0004:
+		var tt := float(Time.get_ticks_msec()) * 0.001
+		camera.h_offset = sh * SHAKE_MAX * sin(tt * 37.0)
+		camera.v_offset = sh * SHAKE_MAX * cos(tt * 43.0)
+		camera.rotation.z = sh * 0.05 * sin(tt * 29.0)
+	else:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+		camera.rotation.z = 0.0
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
@@ -184,6 +198,18 @@ func _start_attack() -> void:
 	if diag:
 		print("ATK-DIAG windup=%.2f active=%.2f recovery=%.2f total=%.2f" % [ATK_WINDUP, ATK_ACTIVE, ATK_RECOVERY, busy])
 
+func add_trauma(amount: float) -> void:
+	trauma = minf(1.0, trauma + amount)
+	if diag and amount >= 0.2:
+		print("FX-DIAG trauma=%.2f" % trauma)
+
+func _hitstop(dur: float) -> void:
+	if diag:
+		print("FX-DIAG hitstop %.3f" % dur)
+	var g := get_parent()
+	if g != null and g.has_method("hitstop"):
+		g.hitstop(dur)
+
 func _apply_hit() -> void:
 	var space := get_world_3d().direct_space_state
 	var from := camera.global_position
@@ -192,15 +218,21 @@ func _apply_hit() -> void:
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
+		add_trauma(0.06)
 		return
 	var col: Object = hit.collider
 	var pos: Vector3 = hit.position
 	if global_position.distance_to(pos) > 3.4:
+		add_trauma(0.06)
 		return
 	if col is ResourceNode:
 		col.hit(_tool_damage(), equip)
+		add_trauma(0.12)
+		_hitstop(0.045)
 	elif col is Enemy:
 		col.take_damage(_tool_damage() * 0.9, global_position)
+		add_trauma(0.25)
+		_hitstop(0.065)
 
 func _tool_damage() -> float:
 	match equip:
@@ -237,6 +269,7 @@ func _damage(amount: float, flash := true) -> void:
 		_die()
 
 func hurt(amount: float) -> void:
+	add_trauma(0.35)
 	_damage(amount, true)
 
 func heal(amount: float) -> void:
