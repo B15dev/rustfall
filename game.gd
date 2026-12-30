@@ -16,8 +16,8 @@ var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
 var _debug_checked := false
-const DAY_LENGTH := 4.0
-const NIGHT_LENGTH := 3.0
+const DAY_LENGTH := 105.0
+const NIGHT_LENGTH := 78.0
 const NIGHTS := 3
 const WAVES := [{"count": 3, "gap": 3.2, "hp": 1.0}, {"count": 5, "gap": 2.6, "hp": 1.25}, {"count": 8, "gap": 2.0, "hp": 1.6}]
 
