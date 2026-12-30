@@ -41,11 +41,6 @@ func _ready() -> void:
 		diag = q.contains("diag=1")
 		if diag and q.contains("nomm=1"):
 			use_mm = false
-		if diag and q.contains("clock=fast"):
-			day_length = 6.0
-			night_length = 8.0
-		if diag and q.contains("fxtest=1"):
-			_self_test_fx()
 	rng.seed = 20261230
 	_setup_env()
 	terrain = Terrain.new()
@@ -214,15 +209,22 @@ func _build_foliage() -> void:
 		if diag:
 			print("PERF-DIAG foliage mode=single")
 		return
+	var CELL := 90.0
 	for path in _foliage_groups.keys():
-		var items: Array = _foliage_groups[path]
+		var cells := {}
+		for it in _foliage_groups[path]:
+			var pos: Vector3 = it.pos
+			var key := "%d_%d" % [int(floor(pos.x / CELL)), int(floor(pos.z / CELL))]
+			if not cells.has(key):
+				cells[key] = []
+			cells[key].append(it)
 		var inst: Node = (load(path) as PackedScene).instantiate()
 		var mesh_inst: MeshInstance3D = null
 		for m in inst.find_children("*", "MeshInstance3D", true, false):
 			mesh_inst = m
 			break
 		if mesh_inst == null or mesh_inst.mesh == null:
-			for it in items:
+			for it in _foliage_groups[path]:
 				var n2: ResourceNode = it.n
 				var m2: Node3D = (load(path) as PackedScene).instantiate()
 				m2.scale = Vector3.ONE * float(it.scale)
@@ -230,22 +232,24 @@ func _build_foliage() -> void:
 				n2.model = m2
 			inst.free()
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh_inst.mesh
-		mm.instance_count = items.size()
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mmi)
-		for i in range(items.size()):
-			var it: Dictionary = items[i]
-			var x := Transform3D(Basis().scaled(Vector3.ONE * float(it.scale)), it.pos)
-			mm.set_instance_transform(i, x)
-			(it.n as ResourceNode).set_foliage(mmi, i, x)
+		for key in cells.keys():
+			var items: Array = cells[key]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh_inst.mesh
+			mm.instance_count = items.size()
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mmi)
+			for i in range(items.size()):
+				var it: Dictionary = items[i]
+				var x := Transform3D(Basis().scaled(Vector3.ONE * float(it.scale)), it.pos)
+				mm.set_instance_transform(i, x)
+				(it.n as ResourceNode).set_foliage(mmi, i, x)
 		inst.free()
 	if diag:
-		print("PERF-DIAG foliage groups=%d" % _foliage_groups.size())
+		print("PERF-DIAG foliage groups=%d cells=%d" % [_foliage_groups.size(), get_child_count()])
 
 func _rand_point(min_r: float, max_r: float, min_h: float) -> Vector3:
 	for i in range(40):
