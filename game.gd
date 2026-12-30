@@ -15,6 +15,7 @@ var night_index := 0
 var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
+var _debug_checked := false
 const DAY_LENGTH := 105.0
 const NIGHT_LENGTH := 78.0
 const NIGHTS := 3
@@ -274,6 +275,20 @@ func craft(id: String) -> void:
 		return
 
 func _process(delta: float) -> void:
+	if not _debug_checked:
+		_debug_checked = true
+		if OS.has_feature("web"):
+			var q := str(JavaScriptBridge.eval("window.location.search", true))
+			var at := q.find("fast=")
+			if at >= 0:
+				var tail := q.substr(at + 5)
+				var cut := tail.find("&")
+				if cut >= 0:
+					tail = tail.substr(0, cut)
+				if tail.is_valid_float():
+					Engine.time_scale = maxf(1.0, float(tail))
+			if hud != null:
+				hud.say("timescale %.0f" % Engine.time_scale)
 	if run_over:
 		return
 	phase_t += delta
