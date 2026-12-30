@@ -17,6 +17,8 @@ var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
 var _hitstop_on := false
+var _foliage_groups := {}
+var use_mm := true
 var diag := false
 var _frames := 0
 var day_length := 105.0
@@ -55,14 +57,6 @@ func _ready() -> void:
 	add_child(hud)
 	player.toast.connect(hud.say)
 	print("TERRAIN CHILD AABB ", terrain.get_child(0).get_aabb() if terrain.get_child_count() > 0 else "none")
-	if OS.has_feature("web"):
-		var q := str(JavaScriptBridge.eval("window.location.search", true))
-		diag = q.contains("diag=1")
-		if diag and q.contains("clock=fast"):
-			day_length = 6.0
-			night_length = 8.0
-		if diag and q.contains("fxtest=1"):
-			_self_test_fx()
 	if "--shots" in OS.get_cmdline_user_args():
 		var d = load("res://devshots.gd").new()
 		add_child(d)
@@ -161,7 +155,7 @@ func _scatter() -> void:
 		cfg.model = "res://assets/models/%s.glb" % tree_models[i % tree_models.size()]
 		cfg.scale = rng.randf_range(5.0, 7.5)
 		cfg.height = 3.0 * cfg.scale / 3.0
-		_make_resource(cfg, p)
+		_register_foliage(cfg, p)
 	var rock_cfg := {"kind": "rock", "item": "stone", "hp": 75.0, "respawn": 95.0, "radius": 0.7, "height": 1.4, "color": Color(0.5, 0.5, 0.48)}
 	var rock_models := ["rock_single_A", "rock_single_C", "rock_single_E"]
 	for i in range(45):
@@ -171,7 +165,7 @@ func _scatter() -> void:
 		var cfg := rock_cfg.duplicate()
 		cfg.model = "res://assets/models/%s.glb" % rock_models[i % rock_models.size()]
 		cfg.scale = rng.randf_range(2.6, 4.6)
-		_make_resource(cfg, p)
+		_register_foliage(cfg, p)
 	var bush_cfg := {"kind": "bush", "item": "fiber", "hp": 30.0, "respawn": 60.0, "radius": 0.6, "height": 1.2, "color": Color(0.3, 0.45, 0.2)}
 	for i in range(50):
 		var p := _rand_point(3.0, 130.0, 1.2)
@@ -180,7 +174,7 @@ func _scatter() -> void:
 		var cfg := bush_cfg.duplicate()
 		cfg.model = "res://assets/models/trees_A_small.glb"
 		cfg.scale = rng.randf_range(1.4, 2.2)
-		_make_resource(cfg, p)
+		_register_foliage(cfg, p)
 	var crate_cfg := {"kind": "crate", "item": "scrap", "hp": 40.0, "respawn": 120.0, "radius": 0.5, "height": 0.9, "color": Color(0.55, 0.45, 0.3)}
 	for i in range(22):
 		var p := _rand_point(8.0, 120.0, 1.4)
@@ -189,7 +183,59 @@ func _scatter() -> void:
 		var cfg := crate_cfg.duplicate()
 		cfg.model = "res://assets/models/crate_open.glb" if i % 2 == 0 else "res://assets/models/crates_stacked.glb"
 		cfg.scale = rng.randf_range(3.4, 4.6)
+		_register_foliage(cfg, p)
+
+	_build_foliage()
+
+func _register_foliage(cfg: Dictionary, p: Vector3) -> void:
+	if not use_mm:
+		cfg.visual = true
 		_make_resource(cfg, p)
+		return
+	cfg.visual = false
+	var n := _make_resource(cfg, p)
+	var path: String = cfg.model
+	if not _foliage_groups.has(path):
+		_foliage_groups[path] = []
+	_foliage_groups[path].append({"n": n, "pos": p, "scale": float(cfg.scale)})
+
+func _build_foliage() -> void:
+	if not use_mm:
+		if diag:
+			print("PERF-DIAG foliage mode=single")
+		return
+	for path in _foliage_groups.keys():
+		var items: Array = _foliage_groups[path]
+		var inst: Node = (load(path) as PackedScene).instantiate()
+		var mesh_inst: MeshInstance3D = null
+		for m in inst.find_children("*", "MeshInstance3D", true, false):
+			mesh_inst = m
+			break
+		if mesh_inst == null or mesh_inst.mesh == null:
+			for it in items:
+				var n2: ResourceNode = it.n
+				var m2: Node3D = (load(path) as PackedScene).instantiate()
+				m2.scale = Vector3.ONE * float(it.scale)
+				n2.add_child(m2)
+				n2.model = m2
+			inst.free()
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh_inst.mesh
+		mm.instance_count = items.size()
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+		for i in range(items.size()):
+			var it: Dictionary = items[i]
+			var x := Transform3D(Basis().scaled(Vector3.ONE * float(it.scale)), it.pos)
+			mm.set_instance_transform(i, x)
+			(it.n as ResourceNode).set_foliage(mmi, i, x)
+		inst.free()
+	if diag:
+		print("PERF-DIAG foliage groups=%d" % _foliage_groups.size())
 
 func _rand_point(min_r: float, max_r: float, min_h: float) -> Vector3:
 	for i in range(40):
@@ -313,7 +359,7 @@ var _dc_frames := 0
 
 func _process(delta: float) -> void:
 	_dc_frames += 1
-	if diag and _dc_frames % 90 == 0:
+	if diag and _dc_frames % 20 == 0:
 		print("PERF-DIAG draws=%d objs=%d prims=%d" % [
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
