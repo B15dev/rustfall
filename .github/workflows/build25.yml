@@ -1,0 +1,115 @@
+name: Build and deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialise project source
+        run: |
+          if [ ! -f project.godot ]; then bash setup.sh; fi
+          cat > project.godot <<'PROJEOF'
+          ; Engine configuration file.
+          config_version=5
+
+          [application]
+          config/name="Rustfall"
+          run/main_scene="res://main.tscn"
+          config/features=PackedStringArray("4.4", "GL Compatibility")
+          boot_splash/bg_color=Color(0.05, 0.06, 0.07, 1)
+
+          [display]
+          window/size/viewport_width=1280
+          window/size/viewport_height=720
+          window/stretch/mode="disabled"
+
+          [rendering]
+          textures/vram_compression/import_etc2_astc=true
+          renderer/rendering_method="gl_compatibility"
+          renderer/rendering_method.mobile="gl_compatibility"
+          anti_aliasing/quality/msaa_3d=0
+          environment/defaults/default_clear_color=Color(0.05,0.06,0.07,1)
+          PROJEOF
+          cat > export_presets.cfg <<'PRESETEOF'
+          [preset.0]
+
+          name="Web"
+          platform="Web"
+          runnable=true
+          advanced_options=false
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter="build/*, dump.gd, devshots.gd"
+          export_path="build/index.html"
+          patches=PackedStringArray()
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          seed=0
+          encrypt_pck=false
+          encrypt_directory=false
+          script_export_mode=2
+
+          [preset.0.options]
+
+          custom_template/debug=""
+          custom_template/release=""
+          variant/extensions_support=false
+          variant/thread_support=false
+          vram_texture_compression/for_desktop=true
+          vram_texture_compression/for_mobile=true
+          html/export_icon=true
+          html/custom_html_shell=""
+          html/head_include=""
+          html/canvas_resize_policy=2
+          html/focus_canvas_on_start=true
+          html/experimental_virtual_keyboard=false
+          progressive_web_app/enabled=false
+          PRESETEOF
+          wc -c game.gd player.gd
+      - name: Commit the patched source
+        run: |
+          git config user.name "rustfall-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Patch game.gd"
+          git push
+      - name: Install Godot and export templates
+        run: |
+          wget -q https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
+          chmod +x Godot_v4.4.1-stable_linux.x86_64
+          wget -q https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.4.1.stable
+          unzip -q Godot_v4.4.1-stable_export_templates.tpz -d /tmp/tpl
+          cp /tmp/tpl/templates/* ~/.local/share/godot/export_templates/4.4.1.stable/
+      - name: Export web build
+        run: |
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit || true
+          mkdir -p build
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --export-release "Web" build/index.html
+          ls -la build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
