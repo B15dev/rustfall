@@ -212,18 +212,43 @@ func _hitstop(dur: float) -> void:
 
 func _apply_hit() -> void:
 	var space := get_world_3d().direct_space_state
-	var from := camera.global_position
-	var to := from + (-camera.global_transform.basis.z) * 60.0
-	var q := PhysicsRayQueryParameters3D.create(from, to, 4 | 8)
+	var from := global_position + Vector3(0.0, 1.15, 0.0)
+	var dir := -camera.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 4.2, 4 | 8)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
-	if hit.is_empty():
+	var col: Object = null
+	var pos := Vector3.ZERO
+	if not hit.is_empty():
+		col = hit.collider
+		pos = hit.position
+	if col == null:
+		var shape := SphereShape3D.new()
+		shape.radius = 0.85
+		var sq := PhysicsShapeQueryParameters3D.new()
+		sq.shape = shape
+		sq.transform = Transform3D(Basis(), from + dir * 1.5)
+		sq.collision_mask = 4 | 8
+		sq.exclude = [get_rid()]
+		var res := space.intersect_shape(sq, 8)
+		var best := 999.0
+		for r in res:
+			var c: Object = r.collider
+			if c is ResourceNode or c is Enemy:
+				var d := global_position.distance_to(c.global_position)
+				if d < best and d <= 3.2:
+					best = d
+					col = c
+					pos = c.global_position
+	if col == null:
 		add_trauma(0.06)
+		if diag:
+			print("FX-DIAG whiff nothing in reach")
 		return
-	var col: Object = hit.collider
-	var pos: Vector3 = hit.position
 	if global_position.distance_to(pos) > 3.4:
 		add_trauma(0.06)
+		if diag:
+			print("FX-DIAG whiff too far %.1f" % global_position.distance_to(pos))
 		return
 	if col is ResourceNode:
 		col.hit(_tool_damage(), equip)
