@@ -18,8 +18,8 @@ var run_over := false
 var _hitstop_on := false
 var diag := false
 var _frames := 0
-const DAY_LENGTH := 105.0
-const NIGHT_LENGTH := 78.0
+var day_length := 105.0
+var night_length := 78.0
 const NIGHTS := 3
 const WAVES := [{"count": 3, "gap": 3.2, "hp": 1.0}, {"count": 5, "gap": 2.6, "hp": 1.25}, {"count": 8, "gap": 2.0, "hp": 1.6}]
 
@@ -57,6 +57,9 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		var q := str(JavaScriptBridge.eval("window.location.search", true))
 		diag = q.contains("diag=1")
+		if diag and q.contains("clock=fast"):
+			day_length = 6.0
+			night_length = 8.0
 		if diag and q.contains("fxtest=1"):
 			_self_test_fx()
 	if "--shots" in OS.get_cmdline_user_args():
@@ -304,13 +307,13 @@ func _process(delta: float) -> void:
 		return
 	phase_t += delta
 	if phase == "day":
-		time_of_day = lerpf(0.19, 0.52, clampf(phase_t / DAY_LENGTH, 0.0, 1.0))
-		if phase_t >= DAY_LENGTH:
+		time_of_day = lerpf(0.19, 0.52, clampf(phase_t / day_length, 0.0, 1.0))
+		if phase_t >= day_length:
 			_start_night()
 	else:
-		time_of_day = lerpf(0.58, 0.97, clampf(phase_t / NIGHT_LENGTH, 0.0, 1.0))
+		time_of_day = lerpf(0.58, 0.97, clampf(phase_t / night_length, 0.0, 1.0))
 		_tick_waves(delta)
-		if phase_t >= NIGHT_LENGTH:
+		if phase_t >= night_length:
 			_end_night()
 	if beacon != null and player != null:
 		var d := Vector2(player.global_position.x - beacon.global_position.x, player.global_position.z - beacon.global_position.z).length()
