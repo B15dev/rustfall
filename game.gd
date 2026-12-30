@@ -201,23 +201,18 @@ func _register_foliage(cfg: Dictionary, p: Vector3) -> void:
 
 func _build_foliage() -> void:
 	if not use_mm:
+		if diag:
+			print("PERF-DIAG foliage mode=single")
 		return
-	var CELL := 90.0
 	for path in _foliage_groups.keys():
-		var cells := {}
-		for it in _foliage_groups[path]:
-			var pos: Vector3 = it.pos
-			var key := "%d_%d" % [int(floor(pos.x / CELL)), int(floor(pos.z / CELL))]
-			if not cells.has(key):
-				cells[key] = []
-			cells[key].append(it)
+		var items: Array = _foliage_groups[path]
 		var inst: Node = (load(path) as PackedScene).instantiate()
 		var mesh_inst: MeshInstance3D = null
 		for m in inst.find_children("*", "MeshInstance3D", true, false):
 			mesh_inst = m
 			break
 		if mesh_inst == null or mesh_inst.mesh == null:
-			for it in _foliage_groups[path]:
+			for it in items:
 				var n2: ResourceNode = it.n
 				var m2: Node3D = (load(path) as PackedScene).instantiate()
 				m2.scale = Vector3.ONE * float(it.scale)
@@ -225,22 +220,22 @@ func _build_foliage() -> void:
 				n2.model = m2
 			inst.free()
 			continue
-		for key in cells.keys():
-			var items: Array = cells[key]
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = mesh_inst.mesh
-			mm.instance_count = items.size()
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mmi)
-			for i in range(items.size()):
-				var it: Dictionary = items[i]
-				var x := Transform3D(Basis().scaled(Vector3.ONE * float(it.scale)), it.pos)
-				mm.set_instance_transform(i, x)
-				(it.n as ResourceNode).set_foliage(mmi, i, x)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh_inst.mesh
+		mm.instance_count = items.size()
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+		for i in range(items.size()):
+			var it: Dictionary = items[i]
+			var x := Transform3D(Basis().scaled(Vector3.ONE * float(it.scale)), it.pos)
+			mm.set_instance_transform(i, x)
+			(it.n as ResourceNode).set_foliage(mmi, i, x)
 		inst.free()
+	if diag:
+		print("PERF-DIAG foliage groups=%d" % _foliage_groups.size())
 
 func _rand_point(min_r: float, max_r: float, min_h: float) -> Vector3:
 	for i in range(40):
@@ -360,8 +355,15 @@ func craft(id: String) -> void:
 		hud.refresh_craft()
 		return
 
+var _dc_frames := 0
 
 func _process(delta: float) -> void:
+	_dc_frames += 1
+	if diag and _dc_frames % 20 == 0:
+		print("PERF-DIAG draws=%d objs=%d prims=%d" % [
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	if run_over:
 		return
 	phase_t += delta
