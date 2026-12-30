@@ -36,6 +36,16 @@ var recipes := [
 ]
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		var q := str(JavaScriptBridge.eval("window.location.search", true))
+		diag = q.contains("diag=1")
+		if diag and q.contains("nomm=1"):
+			use_mm = false
+		if diag and q.contains("clock=fast"):
+			day_length = 6.0
+			night_length = 8.0
+		if diag and q.contains("fxtest=1"):
+			_self_test_fx()
 	rng.seed = 20261230
 	_setup_env()
 	terrain = Terrain.new()
