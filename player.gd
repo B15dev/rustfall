@@ -10,6 +10,10 @@ const SPEED_WALK := 3.4
 const SPEED_RUN := 6.3
 const GRAVITY := 24.0
 const JUMP := 7.6
+const ATK_WINDUP := 0.11
+const ATK_ACTIVE := 0.10
+const ATK_RECOVERY := 0.20
+const ATK_BUFFER := 0.16
 
 var terrain: Terrain
 var hud: Node
@@ -36,11 +40,17 @@ var model: Node3D
 var anim: AnimationPlayer
 var torch_light: OmniLight3D
 var swing_cd := 0.0
+var atk_phase := "none"
+var atk_t := 0.0
+var buffered := 0.0
+var diag := false
 var busy := 0.0
 var hurt_flash := 0.0
 var target_node: Node = null
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		diag = str(JavaScriptBridge.eval("window.location.search", true)).contains("diag=1")
 	collision_layer = 2
 	collision_mask = 1
 	var cs := CollisionShape3D.new()
@@ -120,32 +130,59 @@ func _physics_process(delta: float) -> void:
 	if health < 100.0 and hunger > 60.0 and thirst > 60.0:
 		health = minf(100.0, health + 0.55 * delta)
 	stats_changed.emit()
-	if action_held and swing_cd <= 0.0:
-		_swing()
+	_tick_attack(delta)
 	_aim_target()
 
 func _play(name: String) -> void:
 	if anim and anim.current_animation != name:
+		anim.speed_scale = 1.0
 		anim.play(name, 0.15)
 
-func _swing() -> void:
-	swing_cd = 0.5
-	busy = 0.42
+func _tick_attack(delta: float) -> void:
+	buffered = maxf(0.0, buffered - delta)
+	match atk_phase:
+		"none":
+			if action_held or buffered > 0.0:
+				_start_attack()
+		"windup":
+			atk_t -= delta
+			if atk_t <= 0.0:
+				atk_phase = "active"
+				atk_t = ATK_ACTIVE
+				_apply_hit()
+				if diag:
+					print("ATK-DIAG hit fired in active window")
+		"active":
+			atk_t -= delta
+			if atk_t <= 0.0:
+				atk_phase = "recovery"
+				atk_t = ATK_RECOVERY
+		"recovery":
+			atk_t -= delta
+			if atk_t <= 0.0:
+				atk_phase = "none"
+				busy = 0.0
+	if action_held and atk_phase == "recovery":
+		buffered = ATK_BUFFER
+
+func _start_attack() -> void:
+	atk_phase = "windup"
+	atk_t = ATK_WINDUP
+	buffered = 0.0
+	busy = ATK_WINDUP + ATK_ACTIVE + ATK_RECOVERY
+	swing_cd = busy
 	if anim:
+		var clip := "1H_Melee_Attack_Slice_Diagonal"
 		if equip == "hatchet":
-			anim.play("1H_Melee_Attack_Chop", 0.05)
+			clip = "1H_Melee_Attack_Chop"
 		elif equip == "pickaxe":
-			anim.play("2H_Melee_Attack_Chop", 0.05)
-		else:
-			anim.play("1H_Melee_Attack_Slice_Diagonal", 0.05)
-	var t := Timer.new()
-	t.one_shot = true
-	t.wait_time = 0.2
-	t.timeout.connect(func():
-		_apply_hit()
-		t.queue_free())
-	add_child(t)
-	t.start()
+			clip = "2H_Melee_Attack_Chop"
+		anim.play(clip, 0.05)
+		var a := anim.get_animation(clip)
+		if a != null and a.length > 0.01:
+			anim.speed_scale = a.length / busy
+	if diag:
+		print("ATK-DIAG windup=%.2f active=%.2f recovery=%.2f total=%.2f" % [ATK_WINDUP, ATK_ACTIVE, ATK_RECOVERY, busy])
 
 func _apply_hit() -> void:
 	var space := get_world_3d().direct_space_state
