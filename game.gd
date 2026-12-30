@@ -372,6 +372,8 @@ func _spawn_raider(hp_mul: float) -> void:
 	e.struck.connect(func(dmg): player.hurt(dmg))
 	e.died.connect(_on_enemy_died)
 	e.diag = diag
+	if diag:
+		print("FX-DIAG raider spawned d=%.1f" % e.global_position.distance_to(player.global_position))
 
 func _spawn_beacon() -> void:
 	beacon = Node3D.new()

@@ -22,6 +22,7 @@ var ring: MeshInstance3D = null
 var windup_on := false
 var windup_t := 0.0
 var diag := false
+var _close_printed := false
 const WINDUP := 0.5
 const REACH := 2.8
 
@@ -113,6 +114,9 @@ func _physics_process(delta: float) -> void:
 		to_player = player.global_position - global_position
 		to_player.y = 0.0
 		dist = to_player.length()
+	if diag and dist < 5.0 and not _close_printed:
+		_close_printed = true
+		print("FX-DIAG raider close d=%.1f" % dist)
 	var move := Vector3.ZERO
 	if dist < 17.0:
 		state = "chase"
