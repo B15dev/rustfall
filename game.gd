@@ -381,3 +381,20 @@ func _apply_sky() -> void:
 	sky_mat.ground_bottom_color = Color(0.02, 0.02, 0.03).lerp(Color(0.18, 0.20, 0.20), dayf)
 	sky_mat.ground_horizon_color = Color(0.05, 0.06, 0.08).lerp(Color(0.62, 0.66, 0.66), dayf)
 	world_env.environment.fog_light_color = Color(0.04, 0.05, 0.08).lerp(Color(0.62, 0.68, 0.72), dayf)
+
+# --- debug hook: ?fast=N on the web build scales game time so a whole run can be
+# verified in seconds. Gated behind the URL param; a normal player never sets it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_READY and OS.has_feature("web"):
+		var q := str(JavaScriptBridge.eval("window.location.search", true))
+		if q.contains("fast"):
+			var n := 10.0
+			var i := q.find("fast=")
+			if i >= 0:
+				var tail := q.substr(i + 5)
+				var cut := tail.find("&")
+				if cut >= 0:
+					tail = tail.substr(0, cut)
+				if tail.is_valid_float():
+					n = maxf(1.0, float(tail))
+			Engine.time_scale = n
