@@ -15,11 +15,10 @@ var night_index := 0
 var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
-var _debug_checked := false
 var _marker := false
 var _frames := 0
-const DAY_LENGTH := 3.0
-const NIGHT_LENGTH := 8.0
+const DAY_LENGTH := 105.0
+const NIGHT_LENGTH := 78.0
 const NIGHTS := 3
 const WAVES := [{"count": 3, "gap": 3.2, "hp": 1.0}, {"count": 5, "gap": 2.6, "hp": 1.25}, {"count": 8, "gap": 2.0, "hp": 1.6}]
 
@@ -44,7 +43,6 @@ func _ready() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.terrain = terrain
-	player.health = 100000.0
 	player.died.connect(_on_died)
 	_place_player()
 	_scatter()
@@ -280,24 +278,7 @@ func craft(id: String) -> void:
 func _process(delta: float) -> void:
 	if not _marker:
 		_marker = true
-		print("RUSTFALL-MARKER-V2 frames=", Engine.get_frames_drawn())
-	_frames += 1
-	if _frames % 120 == 0:
-		print("RUSTFALL-SKY-V2 t=", time_of_day, " phase=", phase, " phase_t=", phase_t, " frames=", Engine.get_frames_drawn())
-	if not _debug_checked:
-		_debug_checked = true
-		if OS.has_feature("web"):
-			var q := str(JavaScriptBridge.eval("window.location.search", true))
-			var at := q.find("fast=")
-			if at >= 0:
-				var tail := q.substr(at + 5)
-				var cut := tail.find("&")
-				if cut >= 0:
-					tail = tail.substr(0, cut)
-				if tail.is_valid_float():
-					Engine.time_scale = maxf(1.0, float(tail))
-			if hud != null:
-				hud.say("timescale %.0f" % Engine.time_scale)
+		print("RUSTFALL-CLOCK-V3 day=", DAY_LENGTH, " night=", NIGHT_LENGTH)
 	if run_over:
 		return
 	phase_t += delta
@@ -355,7 +336,6 @@ func _spawn_raider(hp_mul: float) -> void:
 	e.player = player
 	add_child(e)
 	e.global_position = p + Vector3(0, 0.4, 0)
-	print("RUSTFALL-WAVE-V2 spawn at ", e.global_position)
 	e.max_hp = e.max_hp * hp_mul
 	e.hp = e.max_hp
 	e.struck.connect(func(dmg): player.hurt(dmg))
@@ -386,7 +366,6 @@ func _spawn_beacon() -> void:
 	var gy := terrain.height_at(0.0, 0.0)
 	beacon.global_position = Vector3(0.0, gy, 0.0)
 	add_child(beacon)
-	print("RUSTFALL-BEACON-V2 spawned at ", beacon.global_position)
 
 func _end_run(won: bool) -> void:
 	run_over = true
