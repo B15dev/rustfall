@@ -44,6 +44,7 @@ func _ready() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.terrain = terrain
+	player.health = 100000.0
 	player.died.connect(_on_died)
 	_place_player()
 	_scatter()
