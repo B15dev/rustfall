@@ -359,8 +359,21 @@ func _tick_waves(delta: float) -> void:
 				alive += 1
 			wave_queue.remove_at(i)
 
+func _point_around_player(min_r: float, max_r: float, min_h: float) -> Vector3:
+	var pp := player.global_position
+	for i in range(40):
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(min_r, max_r)
+		var x := pp.x + cos(a) * r
+		var z := pp.z + sin(a) * r
+		var h := terrain.height_at(x, z)
+		if h < min_h or h > 24.0:
+			continue
+		return Vector3(x, h - 0.1, z)
+	return Vector3.INF
+
 func _spawn_raider(hp_mul: float) -> void:
-	var p := _rand_point(10.0, 15.5, 1.2)
+	var p := _point_around_player(9.0, 14.0, 1.2)
 	if p == Vector3.INF:
 		return
 	var e := Enemy.new()
