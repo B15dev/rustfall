@@ -371,6 +371,7 @@ func _spawn_raider(hp_mul: float) -> void:
 	e.hp = e.max_hp
 	e.struck.connect(func(dmg): player.hurt(dmg))
 	e.died.connect(_on_enemy_died)
+	e.diag = diag
 
 func _spawn_beacon() -> void:
 	beacon = Node3D.new()
