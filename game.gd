@@ -15,7 +15,6 @@ var night_index := 0
 var wave_queue: Array = []
 var beacon: Node3D = null
 var run_over := false
-var _marker := false
 var _frames := 0
 const DAY_LENGTH := 105.0
 const NIGHT_LENGTH := 78.0
@@ -276,9 +275,6 @@ func craft(id: String) -> void:
 		return
 
 func _process(delta: float) -> void:
-	if not _marker:
-		_marker = true
-		print("RUSTFALL-CLOCK-V3 day=", DAY_LENGTH, " night=", NIGHT_LENGTH)
 	if run_over:
 		return
 	phase_t += delta
