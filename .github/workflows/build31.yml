@@ -57,11 +57,6 @@ jobs:
           ]
 
           func _ready() -> void:
-          	if OS.has_feature("web"):
-          		var q := str(JavaScriptBridge.eval("window.location.search", true))
-          		diag = q.contains("diag=1")
-          		if diag and q.contains("nomm=1"):
-          			use_mm = false
           	rng.seed = 20261230
           	_setup_env()
           	terrain = Terrain.new()
@@ -227,8 +222,6 @@ jobs:
 
           func _build_foliage() -> void:
           	if not use_mm:
-          		if diag:
-          			print("PERF-DIAG foliage mode=single")
           		return
           	var CELL := 90.0
           	for path in _foliage_groups.keys():
@@ -269,8 +262,6 @@ jobs:
           				mm.set_instance_transform(i, x)
           				(it.n as ResourceNode).set_foliage(mmi, i, x)
           		inst.free()
-          	if diag:
-          		print("PERF-DIAG foliage groups=%d cells=%d" % [_foliage_groups.size(), get_child_count()])
 
           func _rand_point(min_r: float, max_r: float, min_h: float) -> Vector3:
           	for i in range(40):
@@ -390,15 +381,8 @@ jobs:
           		hud.refresh_craft()
           		return
 
-          var _dc_frames := 0
 
           func _process(delta: float) -> void:
-          	_dc_frames += 1
-          	if diag and _dc_frames % 20 == 0:
-          		print("PERF-DIAG draws=%d objs=%d prims=%d" % [
-          			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-          			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
-          			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
           	if run_over:
           		return
           	phase_t += delta
